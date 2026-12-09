@@ -77,13 +77,26 @@ input{-webkit-user-select:text;user-select:text}
 .he{margin-top:12px}.he b{font-size:15px}
 .hs{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;margin-top:3px}
 .mt{color:var(--mute);font-size:13px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:20px;font-weight:700;font-size:14px;z-index:20;max-width:90%;text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(130px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:20px;font-weight:700;font-size:14px;z-index:20;max-width:90%;text-align:center}
+#tm{position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom,0px));max-width:496px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:8px;z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+#tm[hidden]{display:none}
+#tm span{color:var(--mute);font-size:13px;font-weight:600;margin-right:auto}
+#tm b{font-size:24px;font-weight:800;color:var(--acc)}
+#tm button{height:40px;min-width:48px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:700;font-size:14px}
+#tm .sk{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+body.tm main{padding-bottom:150px}
+.stp{display:flex;align-items:center;gap:10px}.stp b{min-width:44px;text-align:center;font-weight:800}
+.stp button,.sw button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:800;font-size:18px}
+.stp button{width:40px;height:40px;border-radius:20px;padding:0}
+.sw{display:flex;gap:8px}.sw button{width:32px;height:32px;border-radius:16px;padding:0}
+.sw button.on{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <input type="file" id="fr" accept=".json,application/json" hidden><input type="file" id="fc" accept=".csv,text/csv,text/plain" hidden>
+<div id="tm" hidden><b id="tmt">1:30</b><span>Rest</span><button data-a="tm-">−15</button><button data-a="tm+">+15</button><button class="sk" data-a="tms">Skip</button></div>
 <nav><button data-t="train">Train</button><button data-t="hist">History</button><button data-t="volume">Volume</button><button data-t="body">Body</button></nav>
 <script>
 (function(){
@@ -126,6 +139,25 @@ for(var i=0;i<H.length;i++){var w=H[i];for(var j=0;j<w.ex.length;j++)if(ns.index
 var now=new Date(),td=now.getDay(),sel=td,tab='train',H=[],drafts={},db=null,mem=false;
 var cm={y:now.getFullYear(),m:now.getMonth()},selD=ymd(now);
 var app=document.getElementById('app');
+var PAL={red:null,blue:['#2563eb','#fff','#5b9bff','#0b1220'],green:['#16a34a','#fff','#3ddc84','#08130c'],orange:['#ea7a0c','#fff','#ffa03a','#1a0f02'],purple:['#7c3aed','#fff','#a78bfa','#120a24'],white:['#1a1714','#fff','#f3efe9','#14110f']};
+var SWC={red:'#ff4a3d',blue:'#5b9bff',green:'#3ddc84',orange:'#ffa03a',purple:'#a78bfa',white:'#f3efe9'};
+var set={acc:'red',rest:90};
+try{var lsa=localStorage.getItem('gs-acc');if(lsa&&lsa in PAL)set.acc=lsa}catch(e){}
+(function(){var c='';for(var k in PAL){var p=PAL[k];if(p)c+=':root[data-acc="'+k+'"]{--acc:'+p[0]+';--accInk:'+p[1]+'}@media (prefers-color-scheme:dark){:root[data-acc="'+k+'"]:not([data-theme="light"]){--acc:'+p[2]+';--accInk:'+p[3]+'}}'}
+var st=document.createElement('style');st.textContent=c;document.head.appendChild(st)})();
+function applyAcc(){if(set.acc=='red')document.documentElement.removeAttribute('data-acc');else document.documentElement.setAttribute('data-acc',set.acc)}
+applyAcc();
+function saveSet(){put('meta',[{k:'settings',v:set}]);try{localStorage.setItem('gs-acc',set.acc)}catch(e){}}
+/* rest timer */
+var tmr=null,tint=null,actx=null,wl=null,tmEl=document.getElementById('tm'),tmT=document.getElementById('tmt');
+function mmss(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+p2(s%60)}
+function unlock(){try{var C=window.AudioContext||window.webkitAudioContext;if(!actx&&C)actx=new C();if(actx&&actx.state=='suspended')actx.resume()}catch(e){}}
+function beep(){if(!actx)return;try{[0,.25,.5].forEach(function(t){var o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.15)})}catch(e){}}
+function endTimer(fire){clearInterval(tint);tmr=null;tmEl.hidden=true;document.body.classList.remove('tm');try{if(wl)wl.release();wl=null}catch(e){}
+if(fire){toast('Rest over · back to it');beep();try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}}
+function tick(){if(!tmr)return;var r=(tmr.end-Date.now())/1000;if(r<=0)endTimer(true);else tmT.textContent=mmss(r)}
+function startTimer(sec){tmr={end:Date.now()+sec*1000};tmEl.hidden=false;document.body.classList.add('tm');clearInterval(tint);tint=setInterval(tick,250);tick();
+try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){wl=l}).catch(function(){})}catch(e){}}
 function p2(n){return n<10?'0'+n:''+n}
 function ymd(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
@@ -185,6 +217,11 @@ h+='<div class="ex"><div class="eh" style="cursor:default"><h3>'+esc(w.name)+'</
 w.ex.forEach(function(e){h+='<div class="he"><b>'+esc(e.n)+'</b>';e.s.forEach(function(s,i){h+='<div class="hs"><span>'+(i+1)+'</span><span>'+s.w+' kg × '+s.r+'</span></div>'});h+='</div>'});h+='</div>'});
 h+='<div class="head" style="margin-top:22px"><h2>Data</h2></div>';
 [['Export backup','exp','Export'],['Restore backup','res','Restore'],['Import Strong CSV','imp','Import']].forEach(function(r){h+='<div class="ex"><div class="eh" style="cursor:default"><h3>'+r[0]+'</h3><button class="pill" data-a="'+r[1]+'">'+r[2]+'</button></div></div>'});
+h+='<div class="head" style="margin-top:22px"><h2>Settings</h2></div>';
+h+='<div class="ex"><div class="eh" style="cursor:default"><h3>Rest timer</h3><div class="stp"><button data-a="rs-" aria-label="Less">−</button><b>'+(set.rest?set.rest+'s':'Off')+'</b><button data-a="rs+" aria-label="More">+</button></div></div></div>';
+h+='<div class="ex"><div class="eh" style="cursor:default"><h3>Accent</h3><div class="sw">';
+for(var k in PAL)h+='<button data-ac="'+k+'" aria-label="'+k+'" class="'+(set.acc==k?'on':'')+'" style="background:'+SWC[k]+'"></button>';
+h+='</div></div></div>';
 if(mem)h+='<p class="sub">Storage unavailable: data will not persist.</p>';
 return h}
 function volume(){var h='<h1>Weekly volume</h1><p class="sub">Hard sets per muscle</p>';
@@ -216,8 +253,13 @@ if(t){var p=PLAN[sel],n=W[p].ex[+t.dataset.tg][0],o=dr(p).o,i=o.indexOf(n);if(i<
 t=e.target.closest('button');if(!t)return;var d=t.dataset;
 if(d.t){tab=d.t;draw();window.scrollTo(0,0)}
 else if(d.d!==undefined){sel=+d.d;draw()}
-else if(d.ck){var p2_=PLAN[sel],a=d.ck.split(','),ex=W[p2_].ex[+a[0]],s=getSets(p2_,ex[0],ex[1])[+a[1]];s.d=s.d?0:1;t.parentNode.classList.toggle('dn',!!s.d);
+else if(d.ck){var p2_=PLAN[sel],a=d.ck.split(','),ex=W[p2_].ex[+a[0]],s=getSets(p2_,ex[0],ex[1])[+a[1]];s.d=s.d?0:1;t.parentNode.classList.toggle('dn',!!s.d);if(s.d&&set.rest>0){unlock();startTimer(set.rest)}
 var f=document.getElementById('fin');f.textContent=finLabel(p2_);f.disabled=!doneCount(p2_);saveDr()}
+else if(d.ac){set.acc=d.ac;applyAcc();saveSet();draw()}
+else if(d.a=='rs-'||d.a=='rs+'){set.rest=Math.max(0,Math.min(300,set.rest+(d.a=='rs+'?15:-15)));saveSet();draw()}
+else if(d.a=='tm-'){if(tmr){tmr.end-=15000;tick()}}
+else if(d.a=='tm+'){if(tmr){tmr.end+=15000;tick()}}
+else if(d.a=='tms')endTimer(false)
 else if(d.mv){var x=new Date(cm.y,cm.m+ +d.mv,1);cm={y:x.getFullYear(),m:x.getMonth()};draw()}
 else if(d.cd){selD=d.cd;draw()}
 else if(d.a=='fin')finish();
@@ -225,7 +267,7 @@ else if(d.a=='exp')exportData();
 else if(d.a=='res')document.getElementById('fr').click();
 else if(d.a=='imp')document.getElementById('fc').click()});
 draw();
-openDB().then(function(){return Promise.all([all('workouts'),all('meta')])}).then(function(r){H=r[0];sortH();(r[1]||[]).forEach(function(m){if(m.k=='drafts'&&m.v)drafts=m.v});
+openDB().then(function(){return Promise.all([all('workouts'),all('meta')])}).then(function(r){H=r[0];sortH();(r[1]||[]).forEach(function(m){if(m.k=='drafts'&&m.v)drafts=m.v;if(m.k=='settings'&&m.v){set=Object.assign(set,m.v);if(!(set.acc in PAL))set.acc='red';applyAcc()}});
 if(mem)toast('Storage unavailable');
 if(!document.activeElement||document.activeElement===document.body)draw()});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
